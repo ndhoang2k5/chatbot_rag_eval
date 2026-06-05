@@ -1,0 +1,9 @@
+{
+  "total_records": 75000,
+  "target": 75000,
+  "invalid_assistant_messages": 0,
+  "assistant_with_code_pattern": 0,
+  "output": "D:\\database_for_rag\\data\\training_chat.jsonl",
+  "avg_user_chars": 40.48672,
+  "avg_assistant_chars": 230.12273333333334
+}

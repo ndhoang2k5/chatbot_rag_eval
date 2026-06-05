@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chatbot RAG - TMĐT</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --user: #2563eb;
+      --bot: #334155;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: linear-gradient(160deg, #0f172a, #1e1b4b);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 24px 16px 120px;
+    }
+    header h1 { margin: 0 0 8px; font-size: 1.6rem; }
+    header p { margin: 0; color: var(--muted); }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin: 20px 0;
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 16px;
+    }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+    select, textarea, button {
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: var(--text);
+      padding: 10px 12px;
+      font: inherit;
+    }
+    button {
+      cursor: pointer;
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 600;
+      border: none;
+    }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    #chat {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 360px;
+    }
+    .msg {
+      max-width: 85%;
+      padding: 12px 14px;
+      border-radius: 14px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+    }
+    .msg.user { align-self: flex-end; background: var(--user); }
+    .msg.bot { align-self: flex-start; background: var(--bot); }
+    .meta { font-size: 0.75rem; color: var(--muted); margin-top: 6px; }
+    .sources {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid #475569;
+      font-size: 0.85rem;
+    }
+    .source-item { margin: 6px 0; color: #cbd5e1; }
+    .composer {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      background: rgba(15, 23, 42, 0.95);
+      border-top: 1px solid #334155;
+      padding: 16px;
+    }
+    .composer-inner {
+      max-width: 960px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+    }
+    .status { font-size: 0.85rem; color: var(--muted); margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Chatbot TMĐT — 5 biến thể thực nghiệm</h1>
+      <p>So sánh chất lượng câu trả lời theo từng kỹ thuật</p>
+    </header>
+
+    <div class="controls">
+      <div>
+        <label for="mode">Chế độ</label>
+        <select id="mode">
+          <option value="baseline">Baseline (LLM thuần)</option>
+          <option value="prompt">Prompt Engineering</option>
+          <option value="rag" selected>RAG</option>
+          <option value="rag_reasoning">RAG + Reasoning</option>
+          <option value="multi_agent">Multi-Agent</option>
+        </select>
+      </div>
+      <div id="promptStyleWrap">
+        <label for="promptStyle">Kiểu Prompt</label>
+        <select id="promptStyle">
+          <option value="zero_shot">Zero-shot</option>
+          <option value="few_shot">Few-shot</option>
+          <option value="chain_of_thought" selected>Chain-of-Thought</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="chat"></div>
+    <div class="status" id="status">Đang kiểm tra hệ thống...</div>
+  </div>
+
+  <div class="composer">
+    <div class="composer-inner">
+      <textarea id="message" rows="2" placeholder="Ví dụ: Chất liệu của Mùa đông mẫu 1 là gì?"></textarea>
+      <button id="sendBtn">Gửi</button>
+    </div>
+  </div>
+
+  <script>
+    const chatEl = document.getElementById("chat");
+    const messageEl = document.getElementById("message");
+    const sendBtn = document.getElementById("sendBtn");
+    const statusEl = document.getElementById("status");
+    const modeEl = document.getElementById("mode");
+    const promptStyleEl = document.getElementById("promptStyle");
+
+    function appendMessage(text, role, meta = "", sources = [], reasoning = "") {
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      const textNode = document.createTextNode(text);
+      div.appendChild(textNode);
+
+      if (meta) {
+        const metaEl = document.createElement("div");
+        metaEl.className = "meta";
+        metaEl.textContent = meta;
+        div.appendChild(metaEl);
+      }
+
+      if (reasoning) {
+        const details = document.createElement("details");
+        details.className = "sources";
+        details.innerHTML = "<summary><strong>Quy trình suy luận / Multi-Agent</strong></summary>";
+        const pre = document.createElement("pre");
+        pre.style.whiteSpace = "pre-wrap";
+        pre.style.fontSize = "0.8rem";
+        pre.textContent = reasoning;
+        details.appendChild(pre);
+        div.appendChild(details);
+      }
+
+      if (sources.length) {
+        const srcWrap = document.createElement("div");
+        srcWrap.className = "sources";
+        srcWrap.innerHTML = "<strong>Nguồn truy xuất:</strong>";
+        sources.forEach((s, i) => {
+          const item = document.createElement("div");
+          item.className = "source-item";
+          item.textContent = `${i + 1}. ${s.source} (score: ${s.score.toFixed(3)}) — ${s.excerpt}`;
+          srcWrap.appendChild(item);
+        });
+        div.appendChild(srcWrap);
+      }
+
+      chatEl.appendChild(div);
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    async function checkHealth() {
+      try {
+        const res = await fetch("/health");
+        const data = await res.json();
+        statusEl.textContent = `Ollama: ${data.ollama ? "OK" : "OFF"} | Model: ${data.ollama_model} | RAG index: ${data.rag_index_ready ? "sẵn sàng" : "chưa build"}`;
+      } catch {
+        statusEl.textContent = "Không kết nối được API backend.";
+      }
+    }
+
+    async function sendMessage() {
+      const message = messageEl.value.trim();
+      if (!message) return;
+
+      appendMessage(message, "user");
+      messageEl.value = "";
+      sendBtn.disabled = true;
+
+      try {
+        const res = await fetch("/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message,
+            mode: modeEl.value,
+            prompt_style: promptStyleEl.value,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Lỗi API");
+
+        const meta = `mode: ${data.mode} | model: ${data.model}${data.prompt_style ? " | prompt: " + data.prompt_style : ""}`;
+        appendMessage(data.answer, "bot", meta, data.sources || [], data.reasoning || "");
+      } catch (err) {
+        appendMessage(String(err.message || err), "bot", "Lỗi");
+      } finally {
+        sendBtn.disabled = false;
+        messageEl.focus();
+      }
+    }
+
+    sendBtn.addEventListener("click", sendMessage);
+    messageEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    function syncPromptStyleVisibility() {
+      const ragModes = ["rag", "baseline", "prompt"];
+      document.getElementById("promptStyleWrap").style.display =
+        ragModes.includes(modeEl.value) ? "block" : "none";
+    }
+    modeEl.addEventListener("change", syncPromptStyleVisibility);
+    syncPromptStyleVisibility();
+
+    checkHealth();
+  </script>
+</body>
+</html>

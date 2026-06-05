@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# Index & cache (build lại bằng scripts/build_index*.py)
+storage/
+*.faiss
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Models cache (sentence-transformers)
+.cache/
+
+# Kết quả đánh giá
+results/
+
+# Báo cáo LaTeX / PDF / hình bìa
+docs/latex/
+
+# Ghi chú báo cáo (không cần chạy model)
+docs/CHUONG_5_THUC_NGHIEM.md
+docs/EVAL_TAM_DUNG.md
+
+# Dữ liệu huấn luyện lớn (không cần inference)
+data/salework/training_*.jsonl
+
+# Facebook scrape (ngoài phạm vi chatbot chính)
+data/raw/fanpage/
+data/knowledge/fanpage_conversations.json
+data/eval/fanpage_qa_candidates.jsonl
+scripts/fb/
+docs/FACEBOOK_DATA.md
+requirements-scrape.txt
+.env.facebook.example
+
+# Facebook scrape session
+storage/fb_browser_profile/
+
+# File dữ liệu tạm ở thư mục gốc
+cleaned(1).json
+eval_qa(1).jsonl
+raw(1).json
